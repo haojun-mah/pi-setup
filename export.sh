@@ -28,7 +28,6 @@ die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ -d "$SRC/skills" && -d "$SRC/agents" ]] || die "not a pi agent dir: $SRC"
 [[ -f "$SRC/settings.json" ]] || die "missing $SRC/settings.json"
-[[ -f "$SRC/models.json" ]]   || die "missing $SRC/models.json"
 
 log "Exporting from $SRC"
 [[ $DRY -eq 1 ]] && log "dry run: nothing will be written"
@@ -42,9 +41,12 @@ cp -a "$SRC/agents" "$STAGE/agents"
 if [[ -d "$SRC/extensions" ]]; then
   cp -a "$SRC/extensions" "$STAGE/extensions"
 fi
-for f in settings.json models.json APPEND_SYSTEM.md pstack-models.md; do
+# models.json is optional: it only exists if this machine added a custom provider.
+# When present it is exported, because it may be the only record of that provider.
+for f in settings.json APPEND_SYSTEM.md pstack-models.md SKILLS.md; do
   [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$STAGE/$f"
 done
+[[ -f "$SRC/models.json" ]] && cp "$SRC/models.json" "$STAGE/models.json"
 
 # Drop machine-local noise from settings.json: changelog bookkeeping that pins
 # versions of the exporting machine, and anything that is not a declared preference.
@@ -103,13 +105,17 @@ PY
 log "Scanning for leaks and stray paths"
 LEAK=0
 
-# The real SoCLaaS key, if this shell has it.
-if [[ -n "${SOCLAAS_API_KEY:-}" ]]; then
-  if grep -rlF -- "$SOCLAAS_API_KEY" "$STAGE" >/dev/null 2>&1; then
-    printf '  found the live SOCLAAS_API_KEY in the payload\n' >&2
+# Any credential the exporting shell happens to hold must not reach the payload.
+# This is provider-agnostic: it checks whatever key vars are actually set.
+for var in OPENAI_API_KEY ANTHROPIC_API_KEY GEMINI_API_KEY DEEPSEEK_API_KEY \
+           GROQ_API_KEY XAI_API_KEY MISTRAL_API_KEY OPENROUTER_API_KEY \
+           TOGETHER_API_KEY FIREWORKS_API_KEY; do
+  val="${!var:-}"
+  if [[ -n "$val" ]] && grep -rlF -- "$val" "$STAGE" >/dev/null 2>&1; then
+    printf '  found the live %s in the payload\n' "$var" >&2
     LEAK=1
   fi
-fi
+done
 
 # Common credential shapes.
 if grep -rlnE '(sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY)' "$STAGE" 2>/dev/null | grep -v 'statechart.test.mjs' | grep -q .; then

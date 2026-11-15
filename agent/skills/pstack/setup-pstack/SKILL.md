@@ -11,7 +11,9 @@ Write `__PI_AGENT_DIR__/pstack-models.md`, a plain markdown file that sets pstac
 
 ### 1. Detect available models
 
-Enumerate the model slugs available to this pi session: read `providers.*.models[].id` from `__PI_AGENT_DIR__/models.json`, which is the dependable source. For this setup that is the `soclaas` provider, whose IDs look like `soclaas/x-test-2`. If you cannot read that file, ask the user to paste the slugs they have access to. Never write a real slug you have not confirmed is available. The aliases `inherit-parent` and `auto` are always valid even though they are not detected slugs.
+Enumerate the model slugs available to this pi session with `pi --list-models`. That command reports the models for every provider the user has configured, including built-in providers and anything defined in `__PI_AGENT_DIR__/models.json`, so it works the same whichever provider the user chose. Write slugs in `<provider>/<model-id>` form.
+
+If `pi --list-models` prints nothing, no provider is configured. In that case do not invent slugs: tell the user to connect one first (`pi`, then `/login`), and write the table with every role set to `inherit-parent`. If you cannot run the command, ask the user to paste the slugs they have access to. Never write a slug you have not confirmed is available. The aliases `inherit-parent` and `auto` are always valid even though they are not detected slugs.
 
 ### 2. Load current state
 
@@ -26,7 +28,7 @@ The default role-to-model mapping is the rule shape shown in step 5 below. If `_
 - `medium — high reasoning`
 - `small — medium reasoning`
 
-**(b) Apply it.** Build the working table from the skill defaults, and on a re-run keep any role you changed by family, list, or alias (`inherit-parent`, `auto`). `unlimited`, `large`, `medium`, and `small` set the effort token of every real slug, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The effort token is the last token, or the one before a trailing `fast`, on the ladder `max` > `xhigh` > `high` > `medium` > `low`, and a slug here carries its effort as a `:<effort>` suffix or a `-<effort>` tail. If the result is not a detected slug, use the same family's detected slug with the highest effort at or below the target, else mark the role as needing a choice. `inherit-parent` and `auto` do not change. Check `__PI_AGENT_DIR__/models.json`'s `thinkingLevelMap` before promising an effort: on this setup `soclaas/x-test-1` and `x-test-2` map `xhigh` to `max`, while `x-test-3` and `x-test-4` top out at `xhigh`.
+**(b) Apply it.** Build the working table from the skill defaults, and on a re-run keep any role you changed by family, list, or alias (`inherit-parent`, `auto`). `unlimited`, `large`, `medium`, and `small` set the effort token of every real slug, panel entries included, to `max`, `xhigh`, `high`, or `medium`. The effort token is the last token, or the one before a trailing `fast`, on the ladder `max` > `xhigh` > `high` > `medium` > `low`, and a slug here carries its effort as a `:<effort>` suffix or a `-<effort>` tail. If the result is not a detected slug, use the same family's detected slug with the highest effort at or below the target, else mark the role as needing a choice. `inherit-parent` and `auto` do not change. Check each model's `thinkingLevelMap` in `__PI_AGENT_DIR__/models.json` before promising an effort, because a model that has no entry there caps at its provider's default. If the user's provider exposes no reasoning controls at all, every budget resolves to the same behaviour; say so instead of implying a change.
 
 **(c) Show the roles and confirm.** Show every role with its model, marking any real slug not in the detected set as needing a choice. Also list each line step 2 dropped. Ask whether to accept as-is or change specific roles, offering the detected models plus `inherit-parent` and `auto` (both mean: this role runs on the parent chat model, which keeps the child on whatever model the parent is running) as the options. Ask in plain text in your reply. For panel roles (arena runners, architect runners, interrogate reviewers) the value is a list, and one subagent runs per entry, alias entries included, so the list length sets the count. `arena cross-judge pool` is also a list, but Arena selects one value from it whose model family differs from the parent's when possible. `swarm workers` is the default model for every worker unless a race or comparison assigns another model per arm.
 
@@ -43,23 +45,24 @@ Write `__PI_AGENT_DIR__/pstack-models.md` with a `# budget` line with the chosen
 # pstack model configuration. One line per role. Delete a line to fall back to the skill default.
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit the child's `model`). Alias entries in a panel list still count toward its fan-out.
 # budget: large (xhigh)
-feature, refactoring: soclaas/x-test-2
-bug-fix: soclaas/x-test-2
-perf-issue: soclaas/x-test-1
-hillclimb: soclaas/x-test-1
-judgment and prose: soclaas/x-test-2
-hardest tasks: soclaas/x-test-2
-how explorer: soclaas/x-test-4
-how explainer: soclaas/x-test-1
-why investigators: soclaas/x-test-4
-why synthesizer: soclaas/x-test-1
-reflect tooling: soclaas/x-test-4
-reflect judgment, divergent, synthesizer: soclaas/x-test-2
-arena runners: soclaas/x-test-2, soclaas/x-test-1
-arena cross-judge pool: soclaas/x-test-4, soclaas/x-test-3
-swarm workers: soclaas/x-test-1
-architect runners: soclaas/x-test-2, soclaas/x-test-4
-interrogate reviewers: soclaas/x-test-1, soclaas/x-test-4
+# Values below are examples. Use the slugs you detected in step 1.
+feature, refactoring: inherit-parent
+bug-fix: inherit-parent
+perf-issue: inherit-parent
+hillclimb: inherit-parent
+judgment and prose: inherit-parent
+hardest tasks: inherit-parent
+how explorer: inherit-parent
+how explainer: inherit-parent
+why investigators: inherit-parent
+why synthesizer: inherit-parent
+reflect tooling: inherit-parent
+reflect judgment, divergent, synthesizer: inherit-parent
+arena runners: inherit-parent, inherit-parent
+arena cross-judge pool: inherit-parent, inherit-parent
+swarm workers: inherit-parent
+architect runners: inherit-parent, inherit-parent
+interrogate reviewers: inherit-parent, inherit-parent
 ```
 
 ### 6. Confirm

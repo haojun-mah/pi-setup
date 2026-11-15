@@ -41,17 +41,25 @@ else
 fi
 
 # --- payload files
-for f in settings.json models.json APPEND_SYSTEM.md pstack-models.md; do
+for f in settings.json APPEND_SYSTEM.md pstack-models.md; do
   if [[ -s "$AGENT_DIR/$f" ]]; then pass "$f"; else fail "$f missing or empty"; fi
 done
+
+# models.json is optional by design. It only exists when the user added a custom
+# provider, so its absence is a pass, not a failure.
+if [[ -s "$AGENT_DIR/models.json" ]]; then
+  pass "models.json (custom provider defined by you)"
+else
+  pass "no models.json (using pi's built-in providers)"
+fi
 
 [[ -f "$AGENT_DIR/mcp.json" ]] && pass "mcp.json" || skip "mcp.json absent (no Chromium was available at install time)"
 
 SKILL_COUNT=$(find "$AGENT_DIR/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
-if [[ "$SKILL_COUNT" -ge 59 ]]; then
+if [[ "$SKILL_COUNT" -ge 86 ]]; then
   pass "$SKILL_COUNT skills"
 else
-  fail "only $SKILL_COUNT skills found, expected at least 59"
+  fail "only $SKILL_COUNT skills found, expected at least 86"
 fi
 
 AGENT_COUNT=$(find "$AGENT_DIR/agents" -name '*.md' ! -name CONVENTIONS.md 2>/dev/null | wc -l | tr -d ' ')
@@ -136,25 +144,36 @@ else
   fail "agent-dir paths for another user survived install: $(tr '\n' ' ' <<<"$STRAY")"
 fi
 
-# --- soclaas provider
-if [[ -n "${SOCLAAS_API_KEY:-}" ]]; then
-  pass "SOCLAAS_API_KEY set (${#SOCLAAS_API_KEY} chars)"
+# --- model provider (any provider; this repo does not care which)
+# Signals, not `pi --list-models`: that exits 0 with nothing configured and only
+# prints on a TTY. auth.json, models.json, and a provider env var are the three
+# things that actually let pi reach a model.
+PROVIDER_OK=0
+PROVIDER_SRC=""
+if [[ -s "$AGENT_DIR/auth.json" ]] \
+   && ! grep -qE '^[[:space:]]*\{[[:space:]]*\}[[:space:]]*$' "$AGENT_DIR/auth.json" \
+   && grep -qE '"[^"]*"[[:space:]]*:[[:space:]]*("|\{)' "$AGENT_DIR/auth.json"; then
+  PROVIDER_OK=1; PROVIDER_SRC="auth.json (logged in)"
+elif [[ -s "$AGENT_DIR/models.json" ]] \
+     && grep -q '"providers"' "$AGENT_DIR/models.json"; then
+  PROVIDER_OK=1; PROVIDER_SRC="models.json (custom provider)"
 else
-  fail "SOCLAAS_API_KEY is not exported in this shell"
+  for v in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY DEEPSEEK_API_KEY \
+           GROQ_API_KEY XAI_API_KEY MISTRAL_API_KEY OPENROUTER_API_KEY \
+           TOGETHER_API_KEY FIREWORKS_API_KEY CEREBRAS_API_KEY \
+           NVIDIA_API_KEY COPILOT_GITHUB_TOKEN AI_GATEWAY_API_KEY \
+           ZAI_API_KEY MOONSHOT_API_KEY MINIMAX_API_KEY HF_TOKEN \
+           BASETEN_API_KEY KIMI_API_KEY OPENCODE_API_KEY; do
+    if [[ -n "${!v:-}" ]]; then
+      PROVIDER_OK=1; PROVIDER_SRC="env:$v"; break
+    fi
+  done
 fi
 
-if command -v pi >/dev/null 2>&1 && [[ -n "${SOCLAAS_API_KEY:-}" ]]; then
-  MODELS=$(pi --list-models soclaas 2>/dev/null | awk '$1 == "soclaas"' | wc -l | tr -d ' ')
-  if [[ "${MODELS:-0}" -ge 8 ]]; then
-    pass "$MODELS soclaas models visible to pi"
-  else
-    fail "pi --list-models shows ${MODELS:-0} soclaas models, expected at least 8"
-  fi
-  if pi --list-models soclaas 2>/dev/null | awk '{print $2}' | grep -qx 'x-test-2'; then
-    pass "default model soclaas/x-test-2 is available"
-  else
-    fail "x-test-2 is not in the soclaas model list"
-  fi
+if [[ $PROVIDER_OK -eq 1 ]]; then
+  pass "provider configured ($PROVIDER_SRC)"
+else
+  skip "no model provider configured yet (run: pi -> /login, or export an API key)"
 fi
 
 # --- packages
@@ -169,13 +188,13 @@ if command -v pi >/dev/null 2>&1; then
   fi
 fi
 
-# --- live request
-if [[ $DO_PING -eq 1 && -n "${SOCLAAS_API_KEY:-}" ]] && command -v pi >/dev/null 2>&1; then
-  printf '  ...  live soclaas request\n'
-  OUT=$(timeout 180 pi -p --no-session --no-tools --provider soclaas --model x-test-2 \
+# --- live request (uses whatever the user actually configured)
+if [[ $DO_PING -eq 1 && $PROVIDER_OK -eq 1 ]]; then
+  printf '  ...  live model request\n'
+  OUT=$(timeout 180 pi -p --no-session --no-tools \
         'Reply with exactly: PI-SETUP-OK' 2>&1 | tr -d '\r')
   if grep -q 'PI-SETUP-OK' <<<"$OUT"; then
-    pass "live soclaas/x-test-2 request answered"
+    pass "live request answered by the configured provider"
   else
     fail "live request failed: $(head -3 <<<"$OUT" | tr '\n' ' ')"
   fi

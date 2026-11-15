@@ -1,7 +1,4 @@
 {
-  "defaultProvider": "soclaas",
-  "defaultModel": "x-test-2",
-  "defaultThinkingLevel": "xhigh",
   "compaction": {
     "enabled": true
   },

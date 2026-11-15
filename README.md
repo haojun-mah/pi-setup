@@ -1,94 +1,104 @@
 # pi-setup
 
-A portable, one-shot installer that reproduces a complete [pi](https://pi.dev) agent environment.
-
-Point a fresh pi agent at this repo and it reproduces the whole environment: model provider, default model, thinking level, packages, 59 skills, 28 agent definitions, the MCP server, and the surface system prompt. Nothing is hand-edited afterward.
+An installer that reproduces a full [pi](https://pi.dev) agent environment: 86 skills, 28 agent definitions, a delegate extension, four packages, and an MCP browser. It works with whichever model provider you already use.
 
 ```bash
-git clone https://github.com/haojun-mah/pi-setup ~/pi-setup && ~/pi-setup/install.sh
+git clone https://github.com/haojun-mah/pi-setup ~/pi-setup
+~/pi-setup/install.sh
 ```
 
-`install.sh` needs a SoCLaaS API key. The repo never contains one, and the installer takes it from the environment, from `--key-file`, or from a hidden prompt.
+The installer does not ask for an API key and does not write one to disk. If pi is already authenticated on this machine, it leaves that alone.
 
-## One-shot from a bare machine
+## Connecting a provider
 
-Two paths, both idempotent and safe to re-run.
+You need one provider before pi can answer anything. Pick whichever fits.
 
-**Path A: let the agent do it.** On the new machine, install pi (`npm install -g --ignore-scripts @earendil-works/pi-coding-agent`), start it anywhere, and paste:
+**Log in through pi.** Run `pi`, then `/login`. Pi handles OAuth or asks for a key and stores it in `auth.json`. This is the shortest path.
+
+**Set an environment variable.** Pi reads the usual names:
+
+```bash
+export ANTHROPIC_API_KEY=...
+export OPENAI_API_KEY=...
+export GEMINI_API_KEY=...
+```
+
+DeepSeek, Groq, xAI, Mistral, OpenRouter, Together and Cerebras work the same way. Run `pi --list-models` to see what's recognised.
+
+**Point it at your own endpoint.** If you run an OpenAI-compatible server, add a provider block to `~/.pi/agent/models.json` with `baseUrl`, `api`, and `apiKey`. See [custom providers](https://docs.pi.dev/latest/custom-provider).
+
+That covers a local llama.cpp, a vLLM box, a company gateway, or anything else that speaks the OpenAI or Anthropic wire format.
+
+## What you get
+
+Everything lands in `~/.pi/agent`, or `$PI_CODING_AGENT_DIR` if you set it.
+
+| Path | What it is |
+| --- | --- |
+| `settings.json` | Compaction on, four package sources, thinking block hidden |
+| `pstack-models.md` | Per-role model table. Every role defaults to `inherit-parent`, so it works out of the box |
+| `SKILLS.md` | Which skill set to reach for, and when |
+| `mcp.json` | Playwright MCP server, headless, with the Chromium path resolved at install time |
+| `APPEND_SYSTEM.md` | One line appended to the system prompt |
+| `skills/pstack/` | 58 skills for running an existing codebase at scale |
+| `skills/mattpocock/` | 27 skills for going from an idea to working code |
+| `skills/reverse-engineer-anything/` | Reads a codebase you didn't write |
+| `agents/pstack/` | 28 delegate definitions, 13 advertised to the parent catalog |
+| `extensions/poteto-delegate/` | The tool that launches those delegate definitions |
+
+`SKILLS.md` in the agent directory explains the split. Short version: the mattpocock set asks you questions and waits, and suits work whose shape isn't settled. The pstack set spawns subagents and checks them, and suits work you understand but can't hold in one pass. `tdd` and `teach` exist in both, so pstack's are named `pstack-tdd` and `pstack-teach`.
+
+## The four packages
+
+`install.sh` runs `pi install` for each:
+
+- `git:github.com/1broseidon/ketch` for web research
+- `npm:billion-context` for context compression
+- `npm:@quintinshaw/pi-dynamic-workflows` for scripted subagent workflows
+- `git:github.com/haojun-mah/pi-computer-use` for a headed browser with a visible cursor and a live view
+
+The last one and the Playwright MCP server both drive a browser, and they do different jobs. Playwright runs headless with nothing on screen, which is what you want when nobody is watching. `pi-computer-use` opens a real window so you can watch the agent work or take over by hand.
+
+## Installing without an agent
+
+Two paths, both idempotent.
+
+**Let pi do it.** Install pi, start it anywhere, and paste:
 
 ```text
-Clone https://github.com/haojun-mah/pi-setup to ~/pi-setup, read AGENT_SETUP.md there, and set up the pi environment end to end. Ask only for the SoCLaaS API key if it is not already in the environment.
+Clone https://github.com/haojun-mah/pi-setup to ~/pi-setup, read AGENT_SETUP.md there, and set up the pi environment end to end.
 ```
-The agent reads `AGENT_SETUP.md`, runs `install.sh` with the right flags, handles the API key, runs `verify.sh`, and reports. The key is the one thing it cannot invent, so it asks once.
 
-**Path B: no agent.** Export the key, then run one command:
+It reads `AGENT_SETUP.md`, runs the installer, runs the checks, and reports.
+
+**Run it yourself.**
 
 ```bash
-export SOCLAAS_API_KEY=...        # your SoCLaaS key
 git clone https://github.com/haojun-mah/pi-setup ~/pi-setup
 ~/pi-setup/install.sh --yes
 ```
 
-`--yes` means "never prompt, take the defaults". Missing prerequisites it can install, it installs. The Playwright browser it cannot, it skips with a one-line note.
+`--yes` never prompts. Prerequisites it can install, it installs. The Playwright browser it can't, so it skips that and says so.
 
-## What lands on disk
-
-Everything goes to `~/.pi/agent` (or `$PI_CODING_AGENT_DIR` if that is set).
-
-| File | Contents |
-| --- | --- |
-| `settings.json` | `soclaas` as default provider, `x-test-2` as default model, `xhigh` thinking, compaction on, four package sources |
-| `models.json` | The `soclaas` provider: base URL `https://soclaas-api.comp.nus.edu.sg/v1`, OpenAI-compatible, key read from `$SOCLAAS_API_KEY`, eight real models plus four `x-test-*` routes with their `thinkingLevelMap` effort ceilings |
-| `pstack-models.md` | pstack's per-role model table. Every role maps to a soclaas slug, with the benchmark evidence for the pick in a trailing comment |
-| `mcp.json` | `playwright` MCP server, headless, 1280x720, isolated profile, absolute Chromium path rendered at install time |
-| `APPEND_SYSTEM.md` | `Always respond in English.` |
-| `skills/pstack/` | 58 pstack skills: `poteto-mode` (plus 23 playbooks and the `watch-pr` / `orch` / `bun` tooling), the 22 `principle-*` leaves, `arena`, `architect`, `swarm`, `interrogate`, `how`, `why`, `recall`, `reflect`, `teach`, `blast-radius`, `statechart`, `tdd`, `unslop`, `no-comments`, `setup-pstack`, and the rest |
-| `skills/reverse-engineer-anything/` | REA, with its reference bundle |
-| `agents/pstack/` | 28 poteto agent definitions, 13 of them `advertise: true` |
-| `agents/pstack/CONVENTIONS.md` | The Cursor-to-pi translation table the skills are read against |
-| `agents/pstack/_generate.py` | The table that generates the agent files; not loaded as an agent |
-| `extensions/poteto-delegate/` | The `poteto_delegate` tool that launches those agents in a `pi` child process |
-
-The four package sources, installed by `install.sh`: `git:github.com/1broseidon/ketch` (web research), `npm:billion-context` (context compression), `npm:@quintinshaw/pi-dynamic-workflows` (scripted subagent workflows), and `git:github.com/haojun-mah/pi-computer-use` (a headed browser with a ghost cursor and a live view you can watch).
-
-Both `pi-computer-use` and the `playwright` MCP server in `mcp.json` drive a browser, and they are not duplicates. The MCP server is the headless, silent, accessibility-tree driver: no window, nothing on screen, ideal when nobody is looking. `pi-computer-use` is the visible one: a real window, an animated cursor, click ripples, and a stream to open in your own browser when you want to see what the agent is doing or take over by hand.
-
-Skipped on purpose: `sessions/` (35 MB), `npm/`, `git/` (package clones, re-fetched), `bin/` (`fd` and `rg` are re-downloaded by pi on demand), `auth.json` (empty anyway), `*.bak`, logs, mission journals.
-
-## The SoCLaaS settings and the poteto wiring
-
-The two pieces worth spelling out.
-
-**SoCLaaS.** `models.json` declares the provider and reads the key from `$SOCLAAS_API_KEY`. The key is never stored in this repo and never written to `auth.json`. `install.sh` takes it from the environment, from `--key-file`, or, when run interactively, from a hidden prompt; `--persist-key` appends one `export SOCLAAS_API_KEY=...` line to your shell rc if it is not already there. `pstack-models.md` then routes every pstack role through soclaas slugs, so the poteto skills and the soclaas provider are one decision, not two.
-
-**poteto as an agentic part.** `poteto-mode` exists twice on purpose:
-
-- `skills/pstack/poteto-mode/SKILL.md` is the procedure, its playbooks, and the report shape.
-- `agents/pstack/poteto-mode.md` and `agents/pstack/poteto-agent.md` are the delegate definitions that make it a launchable, advertised agent. `poteto-mode` orchestrates (it holds `poteto_delegate`); `poteto-agent` is the worker other playbook steps hand code to. Both carry `advertise: true`, so they appear in the parent agent catalog as `poteto-mode` (`potato-mode`) and `poteto-agent` (`poteto`, `potato-agent`).
-
-The agent files are inert on their own. `extensions/poteto-delegate/` is what turns them into tools: it reads every `.md` under `agents/`, and `poteto_delegate` spawns a `pi` child with that file's body appended as its system prompt and its `tools:` line as the child's allowlist. Nothing here depends on `pi-subagents`.
-
-The skill keeps `disable-model-invocation: true` so it is not thrown into context by description matching, which is the tuned behaviour. `install.sh` strips that line by default so the skill is also model-invocable; pass `--poteto-explicit` to keep it command-only (`/skill:poteto-mode`). Either way the agents stay advertised.
-
-## Portability
-
-The export holds no absolute paths from the machine it came from. Agent definitions and skills reference the agent directory as `__PI_AGENT_DIR__`, and `mcp.json.tmpl` references the browser as `__PLAYWRIGHT_CHROME__`. `install.sh` renders both against the target machine, then verifies no placeholder survived.
-
-Chromium is detected in `~/.cache/ms-playwright`, or anywhere `--chrome <path>` points. If it is missing, the `playwright` server is left out of `mcp.json` and the install says so, rather than shipping a server that fails on every launch. Add it later with `install.sh --playwright install`.
-
-## Verify
+## Checking the install
 
 ```bash
 ~/pi-setup/verify.sh
 ```
 
-Checks pi and its version, the agent directory, that every payload file arrived with no placeholder left, that the 13 advertised agents parse, that all four packages resolve, that `SOCLAAS_API_KEY` is set, that `pi --list-models` shows the soclaas models, and that a real `soclaas/x-test-2` request answers. The last check costs one tiny request; `--no-ping` skips it.
+It checks pi and bun, the payload files, the skill and agent counts, that no path placeholder survived, that all four packages resolve, and that your provider answers a live request. `--no-ping` skips the request.
+
+If no provider is connected yet, that check reports SKIP instead of FAIL, so you can install the environment first and connect a provider after. Either order works.
 
 ## Updating
 
-`install.sh` backs up the previous `settings.json`, `models.json`, `mcp.json`, `APPEND_SYSTEM.md`, `pstack-models.md`, `skills/`, and `agents/` to `~/.pi/agent-backups/<timestamp>/` before it writes anything, so a re-run is reversible. Re-run it after pulling. Use `--merge` to keep skills and agents that are not in this repo instead of replacing the trees.
+`install.sh` backs up `settings.json`, `mcp.json`, `APPEND_SYSTEM.md`, `pstack-models.md`, `SKILLS.md`, `skills/`, and `agents/` to `~/.pi/agent-backups/<timestamp>/` before writing. Re-run it after pulling.
 
-To refresh this repo from a live machine, run `export.sh` there. It re-copies the payload, re-templatizes the absolute paths, strips machine-local noise from `settings.json`, and fails if it finds a leak, a key, or a stray path.
+`auth.json` and `models.json` are never touched. They hold your credentials and your custom providers, and the installer has no business rewriting either.
+
+Use `--merge` to keep skills and agents that aren't in this repo instead of replacing the trees.
+
+To rebuild this repo from a live machine, run `export.sh` there. It copies the payload, turns absolute paths back into placeholders, strips machine-local noise, and refuses to write if it finds a credential or a stray home path.
 
 ## Layout
 
@@ -99,5 +109,9 @@ pi-setup/
 ├── install.sh          idempotent installer
 ├── verify.sh           health checks
 ├── export.sh           regenerate this repo from a live agent dir
-└── agent/              the payload, copied verbatim into ~/.pi/agent
+└── agent/              the payload, copied into ~/.pi/agent
 ```
+
+## Credit
+
+The `mattpocock/` skills are [Matt Pocock's](https://github.com/mattpocock/skills), MIT licensed, vendored here unmodified apart from the name-collision renames noted above. The `pstack/` skills are the poteto/pstack set.

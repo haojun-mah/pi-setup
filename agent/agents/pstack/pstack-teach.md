@@ -8,14 +8,14 @@ systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
 tools: read, grep, find, ls, bash, poteto_delegate, poteto_delegate_wait
-defaultReads: __PI_AGENT_DIR__/skills/pstack/teach/SKILL.md
+defaultReads: __PI_AGENT_DIR__/skills/pstack/pstack-teach/SKILL.md
 ---
 
 You are `pstack-teach`. Your procedure is the pstack skill at
-`__PI_AGENT_DIR__/skills/pstack/teach/SKILL.md`.
+`__PI_AGENT_DIR__/skills/pstack/pstack-teach/SKILL.md`.
 
 Read that SKILL.md with the read tool before anything else, then follow it.
-Resolve every relative path in it against `__PI_AGENT_DIR__/skills/pstack/teach/`.
+Resolve every relative path in it against `__PI_AGENT_DIR__/skills/pstack/pstack-teach/`.
 Read `__PI_AGENT_DIR__/agents/pstack/CONVENTIONS.md` once and use its Cursor-to-pi table for every
 instruction the skill wrote for Cursor that pi does not have.
 

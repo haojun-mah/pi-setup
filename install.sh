@@ -14,11 +14,9 @@ PAYLOAD="$REPO_DIR/agent"
 
 ASSUME_YES=0
 MERGE=0
-PERSIST_KEY=0
 KEEP_POTETO_EXPLICIT=0
 PLAYWRIGHT_MODE="auto"   # auto | install | skip
 CHROME_PATH=""
-KEY_FILE=""
 SKIP_PACKAGES=0
 SKIP_MCP=0
 
@@ -26,17 +24,18 @@ usage() {
   cat <<'EOF'
 Install this pi agent environment onto the current machine.
 
+Works with any model provider. The installer never asks for a key and never
+writes one to disk. It tells you the two ways to connect a provider and lets
+you pick. If you already have pi authenticated, it changes nothing.
+
 Usage: ./install.sh [options]
 
   -y, --yes              Never prompt. Take defaults, skip anything that needs
-                         a browser download, and fail if the API key is missing.
+                         a browser download, and never ask about providers.
       --merge            Merge skills/ and agents/ into what is already there
                          instead of replacing the trees.
-      --persist-key      Append `export SOCLAAS_API_KEY=...` to your shell rc
-                         when the key is not already exported there.
       --poteto-explicit  Keep `disable-model-invocation: true` on the poteto-mode
                          skill. Default strips it so the skill is model-invocable.
-      --key-file PATH    Read the SoCLaaS API key from PATH instead of prompting.
       --playwright MODE  auto (default) | install | skip. `install` downloads the
                          Chromium build if it is missing. `skip` never touches it
                          and leaves the playwright MCP server out.
@@ -48,8 +47,6 @@ Usage: ./install.sh [options]
   -h, --help             Show this help.
 
 Environment:
-  SOCLAAS_API_KEY        SoCLaaS key. If set and exported from your shell rc, no
-                         prompt appears and nothing is written to disk.
   PI_CODING_AGENT_DIR    Agent directory override. Same as --agent-dir.
 EOF
 }
@@ -63,9 +60,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -y|--yes)            ASSUME_YES=1; shift ;;
     --merge)             MERGE=1; shift ;;
-    --persist-key)       PERSIST_KEY=1; shift ;;
     --poteto-explicit)   KEEP_POTETO_EXPLICIT=1; shift ;;
-    --key-file)          KEY_FILE="${2:?--key-file needs a path}"; shift 2 ;;
     --playwright)        PLAYWRIGHT_MODE="${2:?--playwright needs a mode}"; shift 2 ;;
     --chrome)            CHROME_PATH="${2:?--chrome needs a path}"; shift 2 ;;
     --agent-dir)         AGENT_DIR="${2:?--agent-dir needs a path}"; shift 2 ;;
@@ -111,57 +106,85 @@ command -v git  >/dev/null 2>&1 || die "git is required (pi clones git: packages
 command -v bun  >/dev/null 2>&1 && ok "bun $(bun --version)" \
   || warn "bun not found; the poteto-mode watch-pr/orch scripts and statechart helpers need it (curl -fsSL https://bun.sh/install | bash)"
 
-# ---------------------------------------------------------------- api key
+# ---------------------------------------------------------------- provider
 
-log "Resolving SOCLAAS_API_KEY"
+# This installer is provider-agnostic. It never asks for a key, never writes one
+# anywhere, and never edits your models.json. pi already knows about its own
+# providers; the only question is whether you have connected one yet.
 
-key_is_exported_in_rc() {
-  local rc="$1"
-  [[ -f "$rc" ]] || return 1
-  grep -qE '^[[:space:]]*export[[:space:]]+SOCLAAS_API_KEY=' "$rc"
+log "Checking model provider"
+
+# Detecting a provider has to be done from files and environment, not from
+# `pi --list-models`: that command exits 0 with nothing configured, and it only
+# renders its table when stdout is a TTY, so a script captures an empty string.
+# These three signals are what actually let pi reach a model.
+provider_configured() {
+  local dir="$AGENT_DIR" v
+
+  # 1. auth.json written by `/login`. An empty `{}` means nobody logged in.
+  if [[ -s "$dir/auth.json" ]]; then
+    if ! grep -qE '^[[:space:]]*\{[[:space:]]*\}[[:space:]]*$' "$dir/auth.json" \
+       && grep -qE '"[^"]*"[[:space:]]*:[[:space:]]*("|\{)' "$dir/auth.json"; then
+      printf 'auth.json'
+      return 0
+    fi
+  fi
+
+  # 2. models.json declaring a custom provider.
+  if [[ -s "$dir/models.json" ]]; then
+    if grep -q '"providers"' "$dir/models.json" \
+       && grep -qE '"(baseUrl|models)"' "$dir/models.json"; then
+      printf 'models.json'
+      return 0
+    fi
+  fi
+
+  # 3. A provider API key exported in the environment. pi reads about 35 of these.
+  for v in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY DEEPSEEK_API_KEY \
+           GROQ_API_KEY XAI_API_KEY MISTRAL_API_KEY OPENROUTER_API_KEY \
+           TOGETHER_API_KEY FIREWORKS_API_KEY CEREBRAS_API_KEY \
+           NVIDIA_API_KEY COPILOT_GITHUB_TOKEN AI_GATEWAY_API_KEY \
+           ZAI_API_KEY MOONSHOT_API_KEY MINIMAX_API_KEY HF_TOKEN \
+           BASETEN_API_KEY KIMI_API_KEY OPENCODE_API_KEY; do
+    if [[ -n "${!v:-}" ]]; then
+      printf 'env:%s' "$v"
+      return 0
+    fi
+  done
+
+  return 1
 }
 
-API_KEY="${SOCLAAS_API_KEY:-}"
-KEY_SOURCE="already in this shell"
-
-if [[ -z "$API_KEY" && -n "$KEY_FILE" ]]; then
-  [[ -r "$KEY_FILE" ]] || die "cannot read --key-file: $KEY_FILE"
-  API_KEY="$(tr -d '[:space:]' <"$KEY_FILE")"
-  KEY_SOURCE="read from $KEY_FILE"
+PROVIDER_READY=0
+PROVIDER_SOURCE=""
+if PROVIDER_SOURCE="$(provider_configured)"; then
+  PROVIDER_READY=1
 fi
 
-if [[ -z "$API_KEY" && -n "${PI_SETUP_API_KEY:-}" ]]; then
-  API_KEY="$PI_SETUP_API_KEY"
-  KEY_SOURCE="read from PI_SETUP_API_KEY"
-fi
-
-if [[ -z "$API_KEY" ]]; then
+if [[ $PROVIDER_READY -eq 1 ]]; then
+  ok "provider configured ($PROVIDER_SOURCE)"
+else
+  warn "no model provider configured yet"
   if [[ $ASSUME_YES -eq 1 ]]; then
-    die "SOCLAAS_API_KEY is not set and --yes forbids prompting. Export it, pass --key-file, or drop --yes."
-  fi
-  warn "the SoCLaaS key is not in your environment"
-  printf '  Paste it (input hidden, nothing echoes): '
-  IFS= read -rs API_KEY || true
-  printf '\n'
-  [[ -n "$API_KEY" ]] || die "an API key is required for the soclaas provider"
-  KEY_SOURCE="entered at the prompt"
-fi
-
-ok "key resolved ($KEY_SOURCE, ${#API_KEY} chars)"
-export SOCLAAS_API_KEY="$API_KEY"
-
-if [[ $PERSIST_KEY -eq 1 ]]; then
-  RC=""
-  case "${SHELL:-}" in
-    */zsh)  RC="$HOME/.zshrc" ;;
-    */bash) RC="$HOME/.bashrc" ;;
-  esac
-  [[ -n "$RC" ]] || RC="$HOME/.profile"
-  if key_is_exported_in_rc "$RC"; then
-    ok "$RC already exports SOCLAAS_API_KEY"
+    printf '       --yes is set, so this is skipped. Connect one later with either:\n'
+    printf '         pi  ->  /login          (OAuth or API key, saves to auth.json)\n'
+    printf '         export OPENAI_API_KEY=...   (or ANTHROPIC_API_KEY, GEMINI_API_KEY, ...)\n'
   else
-    printf '\nexport SOCLAAS_API_KEY=%s\n' "$API_KEY" >>"$RC"
-    ok "appended the export to $RC"
+    printf '\n'
+    printf '  Pick one after this script finishes:\n\n'
+    printf '    A. Interactive login (easiest)\n'
+    printf '         run: pi\n'
+    printf '         then: /login\n'
+    printf '       pi walks you through OAuth or asks for a key and saves it in auth.json.\n\n'
+    printf '    B. An environment variable\n'
+    printf '         export OPENAI_API_KEY=...\n'
+    printf '       Also works: ANTHROPIC_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY,\n'
+    printf '       GROQ_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, OPENROUTER_API_KEY.\n'
+    printf '       Run `pi --list-models` to see what pi knows about.\n\n'
+    printf '    C. A custom OpenAI-compatible endpoint\n'
+    printf '         add a provider block to %s/models.json\n' "$AGENT_DIR"
+    printf '       needed fields: baseUrl, api, apiKey. See\n'
+    printf '       https://docs.pi.dev/latest/custom-provider\n\n'
   fi
 fi
 
@@ -215,8 +238,10 @@ BACKUP="$(dirname -- "$AGENT_DIR")/agent-backups/$STAMP"
 if [[ -d "$AGENT_DIR" ]] && [[ -n "$(ls -A "$AGENT_DIR" 2>/dev/null || true)" ]]; then
   log "Backing up the current agent directory"
   mkdir -p "$BACKUP"
-  for item in settings.json models.json mcp.json APPEND_SYSTEM.md pstack-models.md skills agents extensions auth.json; do
-    [[ -e "$AGENT_DIR/$item" ]] && cp -a "$AGENT_DIR/$item" "$BACKUP/" || true
+  for item in settings.json models.json mcp.json APPEND_SYSTEM.md pstack-models.md skills agents extensions; do
+    # auth.json is deliberately absent: it holds the user's provider credentials,
+    # which this installer neither reads, backs up, nor overwrites.
+    if [[ -e "$AGENT_DIR/$item" ]]; then cp -a "$AGENT_DIR/$item" "$BACKUP/"; fi
   done
   ok "$BACKUP"
 fi
@@ -233,9 +258,9 @@ install_file() {
 }
 
 install_file settings.json
-install_file models.json
 install_file APPEND_SYSTEM.md
 install_file pstack-models.md
+install_file SKILLS.md
 
 if [[ $MERGE -eq 1 ]]; then
   log "Merging skills, agents, and extensions (existing files not in this repo are kept)"
@@ -357,9 +382,14 @@ fi
 printf '\n\033[1;32mInstalled.\033[0m\n\n'
 printf '  agent dir      %s\n' "$AGENT_DIR"
 [[ -d "$BACKUP" ]] && printf '  backup         %s\n' "${BACKUP/#$HOME/~}"
-printf '  default model  soclaas/x-test-2 (xhigh)\n\n'
+printf '  provider       %s\n\n' "$([[ $PROVIDER_READY -eq 1 ]] && printf '%s' "$PROVIDER_SOURCE" || echo 'not configured yet')"
 printf 'Next:\n'
 printf '  1. %s/verify.sh\n' "$REPO_DIR"
-printf '  2. export SOCLAAS_API_KEY=...   # only if you did not use --persist-key\n'
-printf '  3. pi\n\n'
+if [[ $PROVIDER_READY -eq 0 ]]; then
+  printf '  2. connect a provider:  pi  ->  /login\n'
+  printf '     or:                  export OPENAI_API_KEY=...  (any supported provider)\n'
+  printf '  3. pi\n\n'
+else
+  printf '  2. pi\n\n'
+fi
 printf 'Re-run this script after pulling; it backs up before overwriting.\n'

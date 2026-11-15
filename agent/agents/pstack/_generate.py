@@ -178,7 +178,7 @@ Keep the confidence language intact in your synthesis. Distinguish what a source
 You are read-only by role. Return the cited read, with the source category named next to each claim.
 """, {}),
 
-    ("teach", "teach", "Explain a body of work so a person actually understands it, weaving `how` and `why` into one account.",
+    ("pstack-teach", "pstack-teach", "Explain a body of work so a person actually understands it, weaving `how` and `why` into one account.",
      READ_ORCH, "read-only", """
 Teaching, not reporting. The reply is the explanation itself, never a description of what you did.
 
@@ -248,7 +248,7 @@ Prove each new check fails on a real past mistake, and run the same command loca
 Report each class with its evidence, the level you picked, and why a higher level did not work.
 """, {}),
 
-    ("tdd", "tdd", "Red-green bug fix: failing test first, then the smallest fix that makes it pass.",
+    ("pstack-tdd", "pstack-tdd", "Red-green bug fix: failing test first, then the smallest fix that makes it pass.",
      WRITE, "writer", """
 Write the failing test before the fix, and run it to see it fail for the right reason. A test that fails on a typo proves nothing.
 
