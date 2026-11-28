@@ -2,7 +2,7 @@
 
 You are setting up a pi agent environment on this machine from the repo you were pointed at. This file is the runbook. Follow it in order and do not improvise around the checks.
 
-The end state: `~/.pi/agent` holds this environment, the four packages are installed, 86 skills and 28 agent definitions are on disk, the poteto playbook is reachable both as a skill and as an advertised delegate, and pi can reach a model provider.
+The end state: `~/.pi/agent` holds this environment, the four packages are installed, 61 skills and 20 agent definitions are on disk, the poteto playbook is reachable both as a skill and as an advertised delegate, and pi can reach a model provider.
 
 This repo does not pick a provider for you. Which one you use, and how its key is supplied, is the one decision the setup agent must not make on the human's behalf.
 
@@ -85,7 +85,7 @@ Read its output. Any `!!` line is a degradation you must report.
 ./verify.sh
 ```
 
-This checks pi and bun, the payload files, the skill and agent counts, that exactly 13 agents are advertised, that `poteto-mode` and `poteto-agent` exist as definitions and the skill resolves, that no placeholder or stale home path survived, that all four packages resolve, and that the configured provider answers a live request.
+This checks pi and bun, the payload files, the skill and agent counts, that exactly 11 agents are advertised, that `poteto-mode` and `poteto-agent` exist as definitions and the skill resolves, that no placeholder or stale home path survived, that all four packages resolve, and that the configured provider answers a live request.
 
 `--no-ping` skips the live request, which is the only check that costs tokens.
 
@@ -131,11 +131,11 @@ If something failed and you could not fix it, say which step and paste the error
 
 `SKILLS.md` explains the three skill sets and when to reach for each. The short version: `mattpocock/` covers going from an idea to working code and asks questions along the way, `pstack/` covers running a codebase you already understand at a scale one pass cannot hold, and `reverse-engineer-anything/` bridges them.
 
-`skills/pstack/` holds 58 skills. `poteto-mode` carries 23 playbooks, `references/bugbot-triage.md`, and the `scripts/` tooling (`watch-pr`, `orch`, `check-plan.mjs`) which bootstraps its own dependencies through bun from a checked-in `bun.lock`. The 22 `principle-*` leaves are what poteto mode cites. `arena`, `architect`, `swarm`, `interrogate`, `how`, `why`, `recall`, `reflect`, `pstack-teach`, `blast-radius`, `statechart`, `pstack-tdd`, `correct`, `unslop`, `no-comments`, and `setup-pstack` round it out.
+`skills/pstack/` holds 47 skills. `poteto-mode` carries 23 playbooks, `references/bugbot-triage.md`, and the `scripts/` tooling (`watch-pr`, `orch`, `check-plan.mjs`) which bootstraps its own dependencies through bun from a checked-in `bun.lock`. The 24 `principle-*` leaves are what poteto mode cites. `arena`, `architect`, `swarm`, `interrogate`, `how`, `why`, `blast-radius`, `statechart`, `correct`, `unslop`, `no-comments`, `ketchup`, `show-me-your-work`, `setup-pstack`, and the two verification-skill generators round it out.
 
-`skills/mattpocock/` holds 27 vendored skills from [Matt Pocock's repo](https://github.com/mattpocock/skills) (MIT). They are unmodified apart from two renames: `tdd` and `teach` collide with pstack's skills of the same name, and pi resolves skills by frontmatter `name`, so a duplicate would shadow one of them. Pstack's are now `pstack-tdd` and `pstack-teach`, and every cross-reference inside `pstack/` was updated to match.
+`skills/mattpocock/` holds 13 vendored skills from [Matt Pocock's repo](https://github.com/mattpocock/skills) (MIT). 14 of the 27 upstream skills were cut for measured disuse or for overlapping a skill that already covers the job; `skills/mattpocock/README.md` lists them and the one edit made to a kept skill. There is no longer a `tdd`/`teach` name collision, because pstack's copies of both were removed.
 
-`agents/pstack/` holds 28 poteto agent definitions. 13 carry `advertise: true`, which is the whole advertisement budget (16 entries, 12 KiB). Each wraps one skill with the launch contract, and `CONVENTIONS.md` holds the Cursor-to-pi translation the skills are read against. `_generate.py` regenerates them from a table and is not loaded as an agent.
+`agents/pstack/` holds 20 poteto agent definitions. 11 carry `advertise: true`, which is the whole advertisement budget (16 entries, 12 KiB). Each wraps one skill with the launch contract, and `CONVENTIONS.md` holds the Cursor-to-pi translation the skills are read against. `_generate.py` regenerates them from a table and is not loaded as an agent.
 
 `extensions/poteto-delegate/` is what makes those files callable. It registers `poteto_delegate`, `poteto_delegate_wait`, and `poteto_delegate_cancel`; `poteto_delegate` reads every `.md` under `agents/`, then spawns a `pi` child with that file's body as an appended system prompt and its `tools:` line as the child's `--tools` allowlist. Async by default, so the result arrives as a follow-up; `async: false` blocks for it. `pi-subagents` is not involved and not required.
 

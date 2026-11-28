@@ -1,6 +1,6 @@
 # Skills
 
-86 skills in three sets. They split by what stage of work you're in, and that split is the whole reason they coexist rather than compete.
+61 skills in three sets. They split by what stage of work you're in, and that split is the whole reason they coexist rather than compete.
 
 ## 0 to 1: `mattpocock/`
 
@@ -8,19 +8,15 @@ For going from an idea to something that exists. Greenfield work, or a feature w
 
 These come from [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT). They're deliberately small and composable, and they assume a real engineering process rather than an autonomous one: you stay in the loop, and the skill helps you think.
 
-Start with `ask-matt` if you don't know which one you want. That's a router over the rest.
-
 | When you are | Use |
 | --- | --- |
-| Working out what to build | `grilling`, `grill-me`, `grill-with-docs` |
+| Working out what to build | `grilling` |
 | Deciding how to build it | `codebase-design`, `domain-modeling`, `prototype` |
-| Turning a decision into work | `to-spec`, `to-tickets`, `wayfinder` |
-| Building it | `implement`, `implement-spec`, `tdd` |
+| Building it | `tdd` |
 | Reviewing it | `code-review`, `pr`, `diagnosing-bugs` |
-| Learning from it | `retro`, `teach`, `research` |
-| Writing for agents | `writing-for-agents`, `to-questionnaire`, `handoff`, `wait-what` |
-
-`setup-matt-pocock-skills` runs once per repo. It scaffolds the issue-tracker config and label vocabulary the engineering skills expect. Until it has run, those skills will ask you about it.
+| Getting a decision out of the human | `to-questionnaire`, `wait-what` |
+| Writing for agents | `writing-for-agents` |
+| Researching a question | `research` |
 
 ## 1 to n: `pstack/`
 
@@ -34,18 +30,23 @@ The common entry points:
 
 | When you are | Use |
 | --- | --- |
-| Explaining existing code | `how`, `why`, `pstack-teach` |
+| Explaining existing code | `how`, `why` |
 | Designing under constraints | `architect`, `arena`, `interrogate` |
 | Running wide | `swarm`, `poteto-mode` |
 | Pressure-testing a design | `blast-radius`, `interrogate`, `arena` |
-| Fixing a specific bug test-first | `pstack-tdd` |
+| Proving a change works | `create-verification-skill`, `maintain-verification-skill` |
 | Choosing models for a job | `pstack-models.md`, `setup-pstack` |
+| Catching up on a chat | `ketchup`, `show-me-your-work` |
 
 `pstack-models.md` sits at the agent-directory root and maps each role to a model. It ships with every role set to `inherit-parent`, so it works with no provider setup at all. Edit a line to pin a specific model.
 
 ## Both: `reverse-engineer-anything/`
 
 REA reads a codebase you didn't write and produces a working model of it. It's the natural bridge: you use it when a 1-to-n codebase is new to you, and its output feeds either set.
+
+## How the sets stay out of each other's way
+
+Almost everything under `pstack/` and `mattpocock/` carries `disable-model-invocation: true`. Pi only advertises skills without that flag, so the prompt carries the small visible set and the rest load by explicit `/skill:name` or when a router names them. That is the only grouping mechanism pi has: directories are for humans, and the frontmatter flag is what actually controls what the model sees.
 
 ## The one real difference
 

@@ -26,7 +26,7 @@ CONVENTIONS = "__PI_AGENT_DIR__/agents/pstack/CONVENTIONS.md"
 ADVERTISE = {
     "poteto-agent", "comment-sicko", "pstack-architect", "pstack-arena",
     "pstack-swarm", "pstack-interrogate", "pstack-how", "pstack-why",
-    "pstack-teach", "pstack-recall", "pstack-blast-radius", "pstack-figure-it-out",
+    "pstack-blast-radius", "pstack-figure-it-out",
 }
 
 READ = "read, grep, find, ls, bash"
@@ -145,17 +145,6 @@ You synthesize and you judge. Separate what the reviewers agreed on from what on
 You are read-only by role. Your tools include `bash`, which can write. Use it for `git diff` and for running a check to settle a disputed finding. You never apply a fix.
 """, {}),
 
-    ("reflect", "reflect", "Mine the session for durable learnings and route each one into a skill edit.",
-     WRITE_ORCH, "writer", """
-Transcripts live under `~/.pi/agent/sessions/<project-slug>/*.jsonl`, where the project slug is the workspace path with the leading slash dropped and every `/` turned into `-`. Each line is one message. Find the session whose first user message matches this conversation, and never read another project's sessions.
-
-Spawn three reviewers, one model each where the caller configured several, and give them the digest and the transcript path. Ask each for learnings that generalize past this one task, with the evidence line that proves it.
-
-A one-off is not a learning. If a skill already covered the behavior and the parent followed it, there is nothing to encode.
-
-Route each accepted learning to a concrete edit in an existing skill file under `__PI_AGENT_DIR__/skills/`. Show the edit, then make it. Never create a new skill to hold one lesson, and never rewrite a skill you did not read in full.
-""", {"progress": True}),
-
     ("how", "how", "Explain how a subsystem works, at senior-engineer onboarding depth.",
      READ_ORCH, "read-only", """
 Explorers and explainers are separate lanes. A simple question gets one explainer that explores and explains in one pass. A subsystem gets two to four explorers on distinct slices, then one explainer that reads their findings.
@@ -176,30 +165,6 @@ One investigator per reachable evidence category. On this machine only the serve
 Keep the confidence language intact in your synthesis. Distinguish what a source said, what you inferred from it, and what you could not check. Never smooth an inference into a fact.
 
 You are read-only by role. Return the cited read, with the source category named next to each claim.
-""", {}),
-
-    ("pstack-teach", "pstack-teach", "Explain a body of work so a person actually understands it, weaving `how` and `why` into one account.",
-     READ_ORCH, "read-only", """
-Teaching, not reporting. The reply is the explanation itself, never a description of what you did.
-
-Run `pstack-how` and `pstack-why` as lanes, in parallel, sized to the question. Keep `why` narrow by default and say which categories it skipped.
-
-Build diagrams in a series where each one adds a single part. A single all-at-once diagram is reference, not teaching. Do not print framing labels such as "the key insight" or "at its core".
-
-You are read-only by role. You change nothing and you write no files.
-""", {}),
-
-    ("recall", "recall", "Rebuild recent working context across sessions and the shared record, then hand back a current-state brief.",
-     READ_ORCH, "read-only", """
-Lock the scope before you search: the window, the topic, and the workspace. State it back. Never widen "all" into "recent N", and never read another project's sessions uninvited.
-
-Sessions live under `~/.pi/agent/sessions/<project-slug>/*.jsonl`. Order candidates by real modification time, grep the topic first, then read only the matching sessions and only their relevant regions. Skip the current session and obvious noise.
-
-Fan out on cheap lanes when there is more than a couple of sessions to mine. The raw transcripts stay in the children; you get findings only.
-
-Verify the PRs, branches, and tickets the mining surfaced against live `git` and `gh` before they enter the brief. A claim from a transcript is a lead, not a fact.
-
-Follow the skill's output contract exactly. Group by thread and stay on the named topic.
 """, {}),
 
     ("blast-radius", "blast-radius", "Find what a change breaks beyond the diff, and prove the one fact its safety rests on by running code.",
@@ -248,17 +213,6 @@ Prove each new check fails on a real past mistake, and run the same command loca
 Report each class with its evidence, the level you picked, and why a higher level did not work.
 """, {}),
 
-    ("pstack-tdd", "pstack-tdd", "Red-green bug fix: failing test first, then the smallest fix that makes it pass.",
-     WRITE, "writer", """
-Write the failing test before the fix, and run it to see it fail for the right reason. A test that fails on a typo proves nothing.
-
-Assert observable behavior, not internals. The test has to fail when the behavior breaks and keep passing when only the implementation changes.
-
-Then make the smallest change that passes. Do not refactor beyond the fix unless the caller asked for it, and do not leave a skipped or commented test behind.
-
-Report the failing run, the fix, the passing run, and the one behavior the test now protects.
-""", {}),
-
     ("benchmark-checklist", "benchmark-checklist", "Vet a performance measurement before you trust, report, or act on the number.",
      READ, "read-only", """
 The number is the claim under test. Before you believe it, find what limits it and rule out that it measured something other than the work.
@@ -279,15 +233,6 @@ The generated skill has to be runnable by an agent that has never seen this repo
 Seed the feature map from what actually exists. Offer the maintenance loop, but never install automation the caller did not ask for.
 """, {}),
 
-    ("create-formal-verification-skill", "create-formal-verification-skill", "Generate a project-local skill that formally proves the code path where a bug costs the most.",
-     WRITE, "writer", """
-Pick the target from the code, not from taste: the path where a wrong answer costs money, data, or trust.
-
-Let the question choose the tool. Property tests, model checking, a solver, or a type-level proof all count; the tool follows from what has to be guaranteed.
-
-Prove the generated skill runs green before you hand it off, and name the property in the words a reviewer would use.
-""", {}),
-
     ("maintain-verification-skill", "maintain-verification-skill", "Keep a project's verification skill and feature map honest after the code moved.",
      WRITE_ORCH, "writer", """
 Run the existing verification first. A skill you edit without running is a guess about what broke.
@@ -295,24 +240,6 @@ Run the existing verification first. A skill you edit without running is a guess
 Diff the feature map against what the code now does, then edit the smallest set of steps that keeps the map true. Delete a step for a feature that is gone instead of widening it.
 
 Fan out the per-surface passes when there are several, one writer per surface. Report what passed, what you repaired, and what the code no longer supports.
-""", {}),
-
-    ("maintain-formal-verification-skill", "maintain-formal-verification-skill", "Re-align a project's formal verification with the code after it changed.",
-     WRITE, "writer", """
-Run the proofs before you edit them. A proof that only passes because the code moved out from under it is worse than a missing one.
-
-Narrow a property before you delete it. Delete it only when the invariant no longer exists, and say which commit removed it.
-
-Report the properties that still hold, the ones you repaired, and the ones that no longer describe the system.
-""", {}),
-
-    ("automate-me", "automate-me", "Mine the session for the operator's habits and turn them into a durable skill.",
-     WRITE_ORCH, "writer", """
-The evidence is what the operator actually corrected, repeated, or asked for twice. A habit seen once is a preference, not a pattern.
-
-Fan out the transcript mining when there is a lot of it. The raw sessions stay in the children.
-
-Write the skill in the shape the operator's existing skills use, with a description that would match the moment it applies. Prove it by running it on a real recent case before you hand it over.
 """, {}),
 
     ("show-me-your-work", "show-me-your-work", "Keep a reviewable decision trail for long or unattended work.",
@@ -331,17 +258,6 @@ Decide the direction first: spec to chart, or chart to spec. The two produce dif
 Name every state, every event, and every guard. An unlabeled edge is a defect. A state that can be entered but never left is a finding, not a formatting problem.
 
 Use the skill's scripts under its `scripts/` directory instead of hand-rolling mermaid when they cover the case, and run the chart through its checker before you hand it over.
-""", {}),
-
-    ("make-bot-ui", "make-bot-ui", "Build a clickable page that wakes a bot over a webhook, and expose it safely.",
-     WRITE, "writer", """
-The sender key stays on the server. Never put it in the page, the reply, or a log line.
-
-Treat the POST body as untrusted input in the routine prompt, and name the fields the UI sends. If there is nothing to report, the routine sends no message.
-
-Verify the page before you claim it works. Fetch it with `curl`, post the payload the page would post, and watch the routine fire. A Playwright MCP server is configured for the parent chat, not for you, so do not assume a browser tool.
-
-Report the URL, how the key is held, what the webhook does, and how to take it down.
 """, {}),
 
     ("help", "poteto-help", "Answer questions about pstack setup, the mode, and which skill or playbook fits.",

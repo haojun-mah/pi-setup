@@ -57,8 +57,8 @@ A skill with no `pstack-` agent is one you apply while you work, not one you dis
 Left as skills on purpose, because each one edits text the caller is already holding or restates a rule you apply inline:
 
 - the 24 `principle-*` leaves, which `poteto-mode` cites by name.
-- `bro`, `in-your-own-words`, `sharpen`, `unslop`, `technical-writing`, `typescript-best-practices`, which rewrite or constrain prose in place.
-- `ketchup` and `ketchup-video`. Both describe a reply to the person in this chat, from this chat's record, so a delegate has nothing to hand back. They ran as forks and looped on the inherited tool list, so the agents were removed rather than patched.
+- `sharpen`, `unslop`, `technical-writing`, `typescript-best-practices`, which rewrite or constrain prose in place.
+- `ketchup`. It describes a reply to the person in this chat, from this chat's record, so a delegate has nothing to hand back.
 
 If one of those needs a delegate later, add it to the table in `_generate.py` next to this file and re-run it. Do not hand-write a new agent file beside the generated ones.
 

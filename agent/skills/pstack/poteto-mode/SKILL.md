@@ -93,7 +93,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 **Dispatch a named agent, never a bare task.** Each pstack procedure is also a pi subagent, so a playbook step can hand its work to the agent that already carries that skill.
 
 - `poteto-agent` for code-writing delegates and ad-hoc helpers.
-- `pstack-architect`, `pstack-arena`, `pstack-how`, `pstack-why`, `pstack-teach`, `pstack-recall`, `pstack-interrogate`, `pstack-reflect`, `pstack-swarm`, `pstack-blast-radius` and the rest for the step whose skill they name. Every one has a `pstack-` prefix and an alias without it, so `architect` resolves too.
+- `pstack-architect`, `pstack-arena`, `pstack-how`, `pstack-why`, `pstack-interrogate`, `pstack-swarm`, `pstack-blast-radius` and the rest for the step whose skill they name. Every one has a `pstack-` prefix and an alias without it, so `architect` resolves too.
 - `scout` for read-only reconnaissance and `reviewer` for a diff read, so a review does not pay for a writer's tool set.
 - `comment-sicko` for the comment audit inside `no-comments`.
 

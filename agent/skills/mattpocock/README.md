@@ -2,11 +2,14 @@
 
 Vendored from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `HEAD` as of 2026-11, MIT licensed. See `LICENSE` in this directory.
 
-The 27 skills under `engineering/` and `productivity/` upstream are copied here byte-for-byte. Nothing in them is edited, so `npx skills@latest update` against the upstream repo will show no drift beyond new upstream releases.
+13 of the 27 upstream skills are copied here. The other 14 were cut for measured disuse and for overlapping a skill that already covers the job. One of the kept skills carries a small edit, noted below.
 
-Two notes on the copy:
+What was cut: `ask-matt`, `grill-me`, `grill-with-docs`, `implement`, `implement-spec`, `to-spec`, `to-tickets`, `triage`, `wayfinder`, `improve-codebase-architecture`, `retro`, `handoff`, `setup-matt-pocock-skills`, `teach`. Upstream `in-progress/`, `misc/`, and `deprecated/` buckets were never vendored: `misc/` is frozen and unmaintained, the other two are explicitly unfinished.
 
-- The upstream `in-progress/`, `misc/`, and `deprecated/` buckets are not vendored. `misc/` is frozen and unmaintained upstream; the other two are explicitly unfinished.
-- `tdd` and `teach` collide with pstack skills of the same name, and pi resolves skills by frontmatter `name`, so a duplicate would shadow one. The pstack ones were renamed to `pstack-tdd` and `pstack-teach`; these are unchanged.
+Edits to the kept set:
 
-To refresh, clone upstream and re-copy `skills/engineering/*` and `skills/productivity/*` over this directory.
+- `code-review/SKILL.md` no longer tells the reader to run `/setup-matt-pocock-skills`, which is gone. It now says to find the tracker or spec from the repo, and to fall back to the Standards axis when there is none.
+
+`tdd` here is the only `tdd` in the tree; pstack's was removed, so there is no longer a naming collision to work around.
+
+To refresh a skill, clone upstream and re-copy `skills/engineering/*` and `skills/productivity/*` over this directory, then re-apply the `code-review` edit and re-cut the 14 listed above.

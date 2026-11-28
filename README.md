@@ -1,6 +1,6 @@
 # pi-setup
 
-An installer that reproduces a full [pi](https://pi.dev) agent environment: 86 skills, 28 agent definitions, a delegate extension, four packages, and an MCP browser. It works with whichever model provider you already use.
+An installer that reproduces a full [pi](https://pi.dev) agent environment: 61 skills, 20 agent definitions, a delegate extension, four packages, and an MCP browser. It works with whichever model provider you already use.
 
 ```bash
 git clone https://github.com/haojun-mah/pi-setup ~/pi-setup
@@ -40,13 +40,13 @@ Everything lands in `~/.pi/agent`, or `$PI_CODING_AGENT_DIR` if you set it.
 | `SKILLS.md` | Which skill set to reach for, and when |
 | `mcp.json` | Playwright MCP server, headless, with the Chromium path resolved at install time |
 | `APPEND_SYSTEM.md` | One line appended to the system prompt |
-| `skills/pstack/` | 58 skills for running an existing codebase at scale |
-| `skills/mattpocock/` | 27 skills for going from an idea to working code |
+| `skills/pstack/` | 47 skills for running an existing codebase at scale |
+| `skills/mattpocock/` | 13 skills for going from an idea to working code |
 | `skills/reverse-engineer-anything/` | Reads a codebase you didn't write |
-| `agents/pstack/` | 28 delegate definitions, 13 advertised to the parent catalog |
+| `agents/pstack/` | 20 delegate definitions, 11 advertised to the parent catalog |
 | `extensions/poteto-delegate/` | The tool that launches those delegate definitions |
 
-`SKILLS.md` in the agent directory explains the split. Short version: the mattpocock set asks you questions and waits, and suits work whose shape isn't settled. The pstack set spawns subagents and checks them, and suits work you understand but can't hold in one pass. `tdd` and `teach` exist in both, so pstack's are named `pstack-tdd` and `pstack-teach`.
+`SKILLS.md` in the agent directory explains the split. Short version: the mattpocock set asks you questions and waits, and suits work whose shape isn't settled. The pstack set spawns subagents and checks them, and suits work you understand but can't hold in one pass. Almost everything under `pstack/` carries `disable-model-invocation: true`, so it loads by name rather than by advertisement.
 
 ## The four packages
 
@@ -86,7 +86,7 @@ git clone https://github.com/haojun-mah/pi-setup ~/pi-setup
 ~/pi-setup/verify.sh
 ```
 
-It checks pi and bun, the payload files, the skill and agent counts, that no path placeholder survived, that all four packages resolve, and that your provider answers a live request. `--no-ping` skips the request.
+It checks pi and bun, the payload files, the skill and agent counts, that no path placeholder survived, that every package resolves, and that your provider answers a live request. `--no-ping` skips the request.
 
 If no provider is connected yet, that check reports SKIP instead of FAIL, so you can install the environment first and connect a provider after. Either order works.
 

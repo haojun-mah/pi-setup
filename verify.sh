@@ -55,23 +55,30 @@ fi
 
 [[ -f "$AGENT_DIR/mcp.json" ]] && pass "mcp.json" || skip "mcp.json absent (no Chromium was available at install time)"
 
+# pi loads skills from the agent dir and from ~/.agents/skills. Count both, or a
+# machine that keeps the third-party set in the shared location looks short.
 SKILL_COUNT=$(find "$AGENT_DIR/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
-if [[ "$SKILL_COUNT" -ge 86 ]]; then
-  pass "$SKILL_COUNT skills"
+SHARED_SKILLS=0
+if [[ -d "$HOME/.agents/skills" ]]; then
+  SHARED_SKILLS=$(find "$HOME/.agents/skills" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
+  SKILL_COUNT=$((SKILL_COUNT + SHARED_SKILLS))
+fi
+if [[ "$SKILL_COUNT" -ge 61 ]]; then
+  pass "$SKILL_COUNT skills ($SHARED_SKILLS in ~/.agents/skills)"
 else
-  fail "only $SKILL_COUNT skills found, expected at least 86"
+  fail "only $SKILL_COUNT skills found, expected at least 61"
 fi
 
 AGENT_COUNT=$(find "$AGENT_DIR/agents" -name '*.md' ! -name CONVENTIONS.md 2>/dev/null | wc -l | tr -d ' ')
-if [[ "$AGENT_COUNT" -ge 28 ]]; then
+if [[ "$AGENT_COUNT" -ge 20 ]]; then
   pass "$AGENT_COUNT agent definitions"
 else
-  fail "only $AGENT_COUNT agent definitions, expected at least 28"
+  fail "only $AGENT_COUNT agent definitions, expected at least 20"
 fi
 
 ADVERTISED=$(grep -rl '^advertise: true' "$AGENT_DIR/agents" 2>/dev/null | wc -l | tr -d ' ')
-if [[ "$ADVERTISED" -eq 13 ]]; then
-  pass "13 advertised agents"
+if [[ "$ADVERTISED" -eq 11 ]]; then
+  pass "11 advertised agents"
 elif [[ "$ADVERTISED" -gt 0 ]]; then
   fail "$ADVERTISED advertised agents, expected 13"
 else
@@ -181,10 +188,13 @@ if command -v pi >/dev/null 2>&1; then
   # Count package entries, not mention-lines: `pi list` prints each source and
   # then its install path, so a bare grep counts git packages twice.
   PKGS=$(pi list 2>/dev/null | grep -cE '^  (git|npm):' || true)
-  if [[ "${PKGS:-0}" -ge 4 ]]; then
-    pass "all four packages resolve"
+  WANTED=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["packages"]))' "$AGENT_DIR/settings.json" 2>/dev/null || echo 0)
+  if [[ "${WANTED:-0}" -eq 0 ]]; then
+    skip "could not read the package list from settings.json"
+  elif [[ "${PKGS:-0}" -ge "$WANTED" ]]; then
+    pass "all $WANTED packages resolve"
   else
-    fail "${PKGS:-0} of 4 packages resolve (run: pi update --extensions)"
+    fail "${PKGS:-0} of $WANTED packages resolve (run: pi update --extensions)"
   fi
 fi
 
